@@ -3,8 +3,6 @@ node_modules
 .github
 coverage
 .nyc_output
-tests
-**/*.test.js
 *.log
 npm-debug.log*
 .env
