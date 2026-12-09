@@ -1,14 +1,25 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vicity-frontend
+automountServiceAccountToken: false
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: vicity-frontend
-  namespace: vicity
   labels:
     app: vicity-frontend
     tier: frontend
     part-of: vicity-platform
 spec:
-  replicas: 2
+  # Sin "replicas": las administra el HPA (hpa.yaml).
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app: vicity-frontend
@@ -17,10 +28,24 @@ spec:
       labels:
         app: vicity-frontend
         tier: frontend
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "5000"
+        prometheus.io/path: /metrics
     spec:
+      serviceAccountName: vicity-frontend
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: vicity-frontend
       containers:
         - name: frontend
-          image: app-frontend:latest
+          image: app-frontend # kustomization.yaml la reemplaza por la de Docker Hub
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5000
@@ -29,29 +54,33 @@ spec:
             - name: PORT
               value: "5000"
             - name: NODE_ENV
-              value: "production"
+              value: production
             - name: BACKEND_URL
               value: "http://backend-service:3000"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           resources:
             requests:
               cpu: 50m
               memory: 64Mi
             limits:
-              cpu: 200m
-              memory: 128Mi
+              cpu: 250m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 5000
+            periodSeconds: 5
+            timeoutSeconds: 2
           livenessProbe:
             httpGet:
-              path: /
+              path: /healthz
               port: 5000
             initialDelaySeconds: 15
             periodSeconds: 10
             timeoutSeconds: 3
-            failureThreshold: 3
-          readinessProbe:
-            httpGet:
-              path: /
-              port: 5000
-            initialDelaySeconds: 10
-            periodSeconds: 5
-            timeoutSeconds: 2
-            failureThreshold: 2
