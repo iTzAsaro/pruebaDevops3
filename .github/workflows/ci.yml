@@ -313,19 +313,29 @@ jobs:
             kubectl -n vicity rollout status deployment/vicity-$s --timeout=240s
           done
 
-      - name: Obtener la URL pública de Istio
+      # El lab no tiene dominio propio, así que se usa un certificado autofirmado
+      # para la dirección del Load Balancer. El navegador mostrará una advertencia.
+      - name: Publicar por HTTPS y obtener la URL
         id: ingress
         run: |
+          set -euo pipefail
           HOST=$(kubectl -n istio-system get svc istio-ingressgateway -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
           test -n "$HOST" || { echo "::error::El Load Balancer de Istio todavía no tiene dirección."; exit 1; }
-          echo "url=http://$HOST" >> "$GITHUB_OUTPUT"
+          umask 077
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 90 \
+            -subj "/CN=vicity" -addext "subjectAltName=DNS:$HOST" \
+            -keyout "$RUNNER_TEMP/tls.key" -out "$RUNNER_TEMP/tls.crt"
+          kubectl -n istio-system create secret tls vicity-tls \
+            --key "$RUNNER_TEMP/tls.key" --cert "$RUNNER_TEMP/tls.crt" --dry-run=client -o yaml | kubectl apply -f -
+          rm "$RUNNER_TEMP/tls.key"
+          echo "url=https://$HOST" >> "$GITHUB_OUTPUT"
 
       - name: Verificar producción
         id: verify
         env:
           BASE_URL: ${{ steps.ingress.outputs.url }}
           READY_TIMEOUT_MS: '240000'
-        run: node --test tests/acceptance/*.test.mjs
+        run: NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/tls.crt" node --test tests/acceptance/*.test.mjs
 
       - name: Volver a la versión anterior si falló
         if: failure() && steps.deploy.outcome != 'skipped'

@@ -12,6 +12,17 @@ spec:
         name: http
         protocol: HTTP
       hosts: ["*"]
+      tls:
+        httpsRedirect: true # HTTP solo redirige a HTTPS
+    - port:
+        number: 443
+        name: https
+        protocol: HTTPS
+      hosts: ["*"]
+      tls:
+        mode: SIMPLE
+        credentialName: vicity-tls # lo crea el pipeline
+        minProtocolVersion: TLSV1_2
 ---
 apiVersion: networking.istio.io/v1
 kind: VirtualService
