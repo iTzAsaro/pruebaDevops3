@@ -1,0 +1,35 @@
+# mTLS obligatorio entre todos los pods del namespace.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+spec:
+  mtls:
+    mode: STRICT
+---
+# Solo el frontend y el gateway pueden llamar al backend.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: backend-solo-frontend-y-gateway
+spec:
+  selector:
+    matchLabels:
+      app: vicity-backend
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/vicity/sa/vicity-frontend
+              - cluster.local/ns/istio-system/sa/istio-ingressgateway-service-account
+---
+# Registro de accesos del proxy (llega a CloudWatch Logs).
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: access-logs
+spec:
+  accessLogging:
+    - providers:
+        - name: envoy

@@ -1,0 +1,19 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vicity-backend
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: vicity-backend
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vicity-frontend
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: vicity-frontend

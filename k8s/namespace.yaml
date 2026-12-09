@@ -5,4 +5,5 @@ metadata:
   labels:
     name: vicity
     environment: production
+    istio-injection: enabled
     managed-by: paulo-rivas
