@@ -1,5 +1,3 @@
-# Test para video EV3
-
 # Microservicio DevOps — Evaluación Parcial N°3: Observabilidad y Entornos Reales en DevOps
 
 > **Asignatura:** DOY0101 - Ingeniería DevOps  
@@ -7,6 +5,8 @@
 > **Evaluación:** Evaluación Parcial 3 (30% ponderación)  
 > **Estado:** 🟢 Completado / 100% Implementado, Auditado y Desplegado en AWS  
 > **Matriz y Checklist:** [docs/CHECKLIST_EP3.md](docs/CHECKLIST_EP3.md)
+
+> **Entrega final (EFT):** ver [docs/EFT_ENTREGA.md](docs/EFT_ENTREGA.md)
 
 [![CI/CD Pipeline](https://github.com/iTzAsaro/pruebaDevops3/actions/workflows/ci.yml/badge.svg)](https://github.com/iTzAsaro/pruebaDevops3/actions/workflows/ci.yml)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=iTzAsaro_pruebaDevops3&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=iTzAsaro_pruebaDevops3)
