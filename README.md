@@ -1,12 +1,11 @@
-# Microservicio DevOps — Evaluación Parcial N°3: Observabilidad y Entornos Reales en DevOps
+# Microservicio DevOps (Vicity) — Evaluación Final Transversal (EFT)
 
 > **Asignatura:** DOY0101 - Ingeniería DevOps  
 > **Institución:** Duoc UC  
-> **Evaluación:** Evaluación Parcial 3 (30% ponderación)  
-> **Estado:** 🟢 Completado / 100% Implementado, Auditado y Desplegado en AWS  
-> **Matriz y Checklist:** [docs/CHECKLIST_EP3.md](docs/CHECKLIST_EP3.md)
-
-> **Entrega final (EFT):** ver [docs/EFT_ENTREGA.md](docs/EFT_ENTREGA.md)
+> **Evaluación:** Evaluación Final Transversal (EFT)  
+> **Estado:** 🟢 Implementado — Pipeline CI/CD en GitHub Actions, Docker Hub, AWS EKS + Istio y CloudWatch  
+> **Guía de entrega EFT:** [docs/EFT_ENTREGA.md](docs/EFT_ENTREGA.md)  
+> **Histórico y checklist EP3:** [docs/CHECKLIST_EP3.md](docs/CHECKLIST_EP3.md)
 
 [![CI/CD Pipeline](https://github.com/iTzAsaro/pruebaDevops3/actions/workflows/ci.yml/badge.svg)](https://github.com/iTzAsaro/pruebaDevops3/actions/workflows/ci.yml)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=iTzAsaro_pruebaDevops3&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=iTzAsaro_pruebaDevops3)
@@ -15,44 +14,46 @@
 
 ---
 
-## 👥 Equipo de Trabajo y Roles (EP3)
+## 👥 Equipo de Trabajo y Roles
 
-| Integrante | Rol en el Proyecto | Responsabilidad Principal en EP3 | Indicadores de Evaluación |
+| Integrante | Rol en el Proyecto | Aporte Verificable en el Repositorio (EFT y Base EP3) | Área Principal |
 | :--- | :--- | :--- | :--- |
-| **Paulo Rivas** | **Cloud & Infrastructure Engineer (AWS Specialist)** | Aprovisionamiento y despliegue orquestado en la nube AWS con Kubernetes, manifiestos K8s, exposición Ingress/LB y soporte de observabilidad cloud. | **IE2 (K8s en AWS)** & **IE1 (Cloud)** |
-| **Kevin** | **Observability & Dashboards Engineer** | Instrumentación de métricas de aplicación en microservicios (`/metrics` Prometheus), logging estructurado y creación de dashboards CI/CD con las 4 métricas clave. | **IE1 (Monitoreo & Logs)** & **IE3 (Dashboards)** |
-| **Alexsander Rosales** | **Tech Lead, Security & Governance Engineer** | Orquestación del pipeline CI/CD en GitHub Actions, Quality Gate estricto en SonarCloud, Branch Protection, corte ante fallas críticas y documentación técnica. | **IE5 (Cumplimiento)**, **IE6 (Fail-Safe)** & **IE4 (Docs)** |
+| **Paulo Rivas** | **Cloud & Infrastructure Engineer** | Manifiestos base de Kubernetes y evidencias iniciales en AWS (`k8s/` base EP3, [`docs/EVIDENCIAS_IE2_PAULO_RIVAS.md`](docs/EVIDENCIAS_IE2_PAULO_RIVAS.md)) y pruebas de auditoría/flujo en PRs. | **K8s Base & Evidencias AWS (EP3)** |
+| **Kevin Gallardo** | **Observability & Dashboards Engineer** | Instrumentación Prometheus (`/metrics`), logs JSON, stack local Prometheus/Grafana y métricas CI ([`observability/`](observability/), [`scripts/ie3/`](scripts/ie3/), `docs/KEVIN_*.md` en EP3). | **Métricas, Logging & Dashboards (EP3)** |
+| **Alexsander Rosales** | **Tech Lead, CI/CD, Security & Cloud EFT** | GitFlow, pipeline completo en `.github/workflows/ci.yml`, pruebas en contenedor y aceptación, SonarCloud/Gitleaks/Trivy, despliegue en AWS EKS + Istio + CloudWatch (`infra/eks/`, `k8s/istio/`, `hpa.yaml`, `pdb.yaml`) y guía EFT. | **CI/CD, Seguridad, EKS/Istio & CloudWatch** |
 
 ---
 
-## 🎯 Propósito del Proyecto (EP3: Observabilidad y Entornos Reales en DevOps)
+## 🎯 Propósito del Proyecto (Evaluación Final Transversal)
 
-El encargo de la **Evaluación Parcial N°3** consiste en extender el pipeline DevOps implementado, incorporando mecanismos de **observabilidad**, **métricas de desempeño y calidad**, despliegue en entornos orquestados en la nube (**Kubernetes en AWS**) y **validación automatizada de cumplimiento normativo**, garantizando una operación confiable, transparente y alineada a estándares de calidad:
+La **Evaluación Final Transversal (EFT)** consolida el ciclo completo de Ingeniería DevOps sobre la plataforma de preventas **Vicity** (microservicios `backend` y `frontend` en Node.js), integrando desarrollo controlado, seguridad automatizada, entrega continua inmutable y observabilidad en producción sobre AWS:
 
-1. **Monitoreo y Logging (IE1 - 20%):** Configuración de herramientas como Prometheus o AWS CloudWatch para visualizar logs, métricas de uso, errores y disponibilidad del microservicio.
-2. **Despliegue Orquestado en la Nube (IE2 - 20%):** Despliegue de los microservicios en un clúster Kubernetes en AWS, integrando configuraciones automatizadas de monitoreo y observabilidad.
-3. **Dashboards Personalizados en CI/CD (IE3 - 10%):** Creación de dashboards con métricas clave: tiempo de despliegue, cobertura de pruebas, uso de CPU/memoria y errores registrados.
-4. **Documentación Técnica y Toma de Decisiones (IE4 - 10%):** Documentación de la integración de observabilidad y justificación de cómo las métricas fundamentan decisiones técnicas y mejora continua.
-5. **Políticas de Cumplimiento (IE5 - 20%):** Aplicación rigurosa de políticas mediante SonarCloud (`pruebaDevops3`), Branch Protection Rules en GitHub y scripts de auditoría automatizada.
-6. **Mecanismo de Bloqueo ante Fallas Críticas (IE6 - 20%):** Demostración empírica de que el pipeline se interrumpe automáticamente ante fallas críticas de seguridad o calidad, protegiendo producción.
+1. **Control de Versiones con GitFlow y Gobernanza:** Uso de ramas `main`, `develop`, `feature/*` y `hotfix/*` ([CONTRIBUTING.md](CONTRIBUTING.md)) protegidas por Pull Requests y checks obligatorios ([`.github/branch-protection-rules.json`](.github/branch-protection-rules.json)).
+2. **Pruebas y Cobertura Dentro del Contenedor:** Etapa `test` dedicada en `backend/Dockerfile` y `frontend/Dockerfile` sobre `node:24-alpine`, extrayendo reportes LCOV sin contaminar la imagen final de producción.
+3. **Seguridad *Shift-Left* y Compuertas *Fail-Safe*:** Auditoría de dependencias (`npm audit --audit-level=high`, Dependabot), detección de secretos (Gitleaks + reglas en CI), SAST bloqueante en SonarCloud (`sonar.qualitygate.wait=true`) y escaneo de imágenes con Trivy (`HIGH`/`CRITICAL`).
+4. **Pruebas de Aceptación e Inmutabilidad:** Validación automática E2E con `docker-compose.yml` y [`tests/acceptance/acceptance.test.mjs`](tests/acceptance/acceptance.test.mjs) antes de publicar las imágenes etiquetadas con el SHA del commit en Docker Hub.
+5. **Despliegue Orquestado en AWS EKS con Istio:** Despliegue con Kustomize, mTLS `STRICT`, `AuthorizationPolicy`, exposición HTTPS en `Gateway`, `HorizontalPodAutoscaler` (`ContainerResource`), `PodDisruptionBudget` y rollback automático si falla la verificación en vivo.
+6. **Observabilidad Unificada:** Métricas en `/metrics`, logs JSON, Prometheus + Kiali en Istio, stack local con Grafana y monitoreo productivo en AWS CloudWatch (`Vicity-EFT`, alarmas y métricas `Vicity/CICD`).
 
 ---
 
-## 📚 Índice Maestro de Documentación y Entregables EP3
+## 📚 Índice Maestro de Documentación
 
-| Documento | Indicadores Cubiertos | Responsable | Descripción |
+| Documento | Alcance | Responsable | Descripción |
 | :--- | :---: | :---: | :--- |
-| [**`docs/CHECKLIST_EP3.md`**](docs/CHECKLIST_EP3.md) | **Todos (IE1-IE6)** | Equipo | Matriz integral de cumplimiento, trazabilidad y estado de evidencias. |
-| [**`docs/TOMA_DE_DECISIONES.md`**](docs/TOMA_DE_DECISIONES.md) | **IE4 (10%)** | Alexsander | Informe técnico de decisiones basadas en métricas y declaración ética de IA. |
-| [**`docs/POLITICAS_CUMPLIMIENTO_Y_AUDITORIA_IE5.md`**](docs/POLITICAS_CUMPLIMIENTO_Y_AUDITORIA_IE5.md) | **IE5 (20%)** | Alexsander | Arquitectura de Branch Protection, escaneo SAST y SonarCloud Quality Gate. |
-| [**`docs/PROTOCOLO_PRUEBA_FAIL_SAFE_IE6.md`**](docs/PROTOCOLO_PRUEBA_FAIL_SAFE_IE6.md) | **IE6 (20%)** | Alexsander | Protocolo de PoC de corte de pipeline ante falla crítica y recuperación en PR #7. |
-| [**`docs/EVIDENCIAS_IE2_PAULO_RIVAS.md`**](docs/EVIDENCIAS_IE2_PAULO_RIVAS.md) | **IE2 (20%)** | Paulo | Aprovisionamiento en AWS EC2, clúster K8s, pods y smoke test. |
-| [**`docs/KEVIN_ENTREGA_EP3.md`**](docs/KEVIN_ENTREGA_EP3.md) | **IE1 (20%) & IE3 (10%)** | Kevin | Resumen de entrega del módulo de observabilidad, endpoints y dashboards. |
-| [**`docs/KEVIN_DASHBOARD_IE3.md`**](docs/KEVIN_DASHBOARD_IE3.md) | **IE3 (10%)** | Kevin | Especificación de los 4 paneles de Grafana y consultas PromQL. |
-| [**`docs/KEVIN_METRICAS.md`**](docs/KEVIN_METRICAS.md) | **IE1 (20%)** | Kevin | Catálogo de métricas HTTP, heap y disponibilidad en `/metrics`. |
-| [**`docs/KEVIN_STACK_MONITOREO.md`**](docs/KEVIN_STACK_MONITOREO.md) | **IE1 (20%)** | Kevin | Configuración del stack Prometheus, Grafana y Blackbox Exporter. |
-| [**`docs/KEVIN_LOGGING.md`**](docs/KEVIN_LOGGING.md) | **IE1 (20%)** | Kevin | Pipeline de recolección y formato JSON de logs estructurados. |
-| [**`docs/evidencias/`**](docs/evidencias/) | **IE4, IE5, IE6** | Alexsander | 10 Capturas de pantalla reales en alta resolución respaldando la evaluación. |
+| [**`docs/EFT_ENTREGA.md`**](docs/EFT_ENTREGA.md) | **EFT (Principal)** | Equipo | Guía de entrega EFT: flujo completo, GitFlow, decisiones técnicas, comandos EKS/Istio y reflexiones. |
+| [**`CONTRIBUTING.md`**](CONTRIBUTING.md) | **EFT / General** | Equipo | Estándar GitFlow, Conventional Commits y proceso de Pull Requests. |
+| [**`docs/CHECKLIST_EP3.md`**](docs/CHECKLIST_EP3.md) | **Base EP3** | Equipo | Matriz histórica de cumplimiento y verificación de la Evaluación Parcial 3. |
+| [**`docs/TOMA_DE_DECISIONES.md`**](docs/TOMA_DE_DECISIONES.md) | **Base EP3 (IE4)** | Alexsander | Informe técnico de decisiones basadas en métricas y declaración ética de IA. |
+| [**`docs/POLITICAS_CUMPLIMIENTO_Y_AUDITORIA_IE5.md`**](docs/POLITICAS_CUMPLIMIENTO_Y_AUDITORIA_IE5.md) | **Base EP3 (IE5)** | Alexsander | Arquitectura de Branch Protection, escaneo SAST y SonarCloud Quality Gate. |
+| [**`docs/PROTOCOLO_PRUEBA_FAIL_SAFE_IE6.md`**](docs/PROTOCOLO_PRUEBA_FAIL_SAFE_IE6.md) | **Base EP3 (IE6)** | Alexsander | Protocolo de PoC de corte de pipeline ante falla crítica y recuperación en PR #7. |
+| [**`docs/EVIDENCIAS_IE2_PAULO_RIVAS.md`**](docs/EVIDENCIAS_IE2_PAULO_RIVAS.md) | **Base EP3 (IE2)** | Paulo | Evidencias previas de infraestructura AWS y Kubernetes. |
+| [**`docs/KEVIN_ENTREGA_EP3.md`**](docs/KEVIN_ENTREGA_EP3.md) | **Base EP3 (IE1/IE3)** | Kevin | Resumen de entrega del módulo de observabilidad, endpoints y dashboards. |
+| [**`docs/KEVIN_DASHBOARD_IE3.md`**](docs/KEVIN_DASHBOARD_IE3.md) | **Base EP3 (IE3)** | Kevin | Especificación de los 4 paneles de Grafana y consultas PromQL. |
+| [**`docs/KEVIN_METRICAS.md`**](docs/KEVIN_METRICAS.md) | **Base EP3 (IE1)** | Kevin | Catálogo de métricas HTTP, heap y disponibilidad en `/metrics`. |
+| [**`docs/KEVIN_STACK_MONITOREO.md`**](docs/KEVIN_STACK_MONITOREO.md) | **Base EP3 (IE1)** | Kevin | Configuración del stack Prometheus, Grafana y Blackbox Exporter. |
+| [**`docs/KEVIN_LOGGING.md`**](docs/KEVIN_LOGGING.md) | **Base EP3 (IE1)** | Kevin | Pipeline de recolección y formato JSON de logs estructurados. |
+| [**`docs/evidencias/`**](docs/evidencias/) | **Base EP3** | Alexsander | Capturas de respaldo de etapas previas de evaluación. |
 
 ---
 
@@ -60,53 +61,52 @@ El encargo de la **Evaluación Parcial N°3** consiste en extender el pipeline D
 
 ```mermaid
 flowchart TD
-    subgraph Trigger ["Disparadores de Eventos"]
-        Push[Push a develop / main] --> Pipeline
-        PR[Pull Request a main] --> Pipeline
+    subgraph Trigger ["Disparadores GitFlow"]
+        PR["Pull Request a main / develop"] --> Stage1
+        PushDev["Push a develop"] --> Stage1
+        PushMain["Push a main"] --> Stage1
     end
 
     subgraph Pipeline ["GitHub Actions CI/CD Pipeline (.github/workflows/ci.yml)"]
-        subgraph Stage1 ["Fase 1: Testing & Cobertura"]
-            T1["Test Backend (Node test runner)"]
-            T2["Test Frontend (Node test runner)"]
-            Cov["Reportes de Cobertura LCOV"]
-            T1 --> Cov
-            T2 --> Cov
+        subgraph Stage1 ["1. Pruebas en Contenedor (unit-tests)"]
+            T1["docker build --target test (backend & frontend)"]
+            T2["npm run test:coverage (LCOV extraído con docker cp)"]
+            T1 --> T2
         end
 
-        subgraph Stage2 ["Fase 2: Seguridad, SAST y Calidad (IE5 & IE6)"]
-            Dep["Dependabot & Auditoría de Dependencias"]
-            Sonar["SonarCloud SAST (pruebaDevops3)"]
-            QG{"Quality Gate (IE6):\n¿Cumple umbrales de calidad y seguridad?"}
-            Sonar --> QG
+        subgraph Stage2 ["2. Seguridad, Secretos & Calidad (security-audit)"]
+            SCA["npm audit --audit-level=high"]
+            Sec["Gitleaks v8.30.1 + reglas propias"]
+            Sonar["SonarCloud SAST (sonar.qualitygate.wait=true)"]
+            SCA --> Sec --> Sonar
         end
 
-        subgraph Stage3 ["Fase 3: Contenerización"]
-            B1["Build Dockerfile Backend (Multi-stage)"]
-            B2["Build Dockerfile Frontend (Multi-stage)"]
+        subgraph Stage3 ["3. Imágenes & Trivy (docker-build)"]
+            Build["Build producción (node:24-alpine, USER node, sin npm)"]
+            Trivy["Trivy v0.77.0 (bloquea HIGH y CRITICAL)"]
+            Build --> Trivy
         end
 
-        subgraph Stage4 ["Fase 4: Orquestación & Despliegue Cloud en AWS (IE2)"]
-            K8s["Despliegue en Kubernetes AWS (EKS / EC2 K3s)"]
-            Pods["Pods Backend & Frontend (Replicas & Probes)"]
-            Ingress["Ingress / Load Balancer Público"]
-            K8s --> Pods --> Ingress
+        subgraph Stage4 ["4. Entorno Simulado (acceptance)"]
+            Compose["docker compose up -d --no-build --wait"]
+            Acc["node --test tests/acceptance/*.test.mjs"]
+            Compose --> Acc
         end
 
-        subgraph Stage5 ["Fase 5: Observabilidad & Métricas (IE1 & IE3)"]
-            Prom["Prometheus / CloudWatch Agent (Logs & Métricas)"]
-            Dash["Dashboard CI/CD (Tiempo Deploy, Cobertura, CPU/RAM, Errores)"]
-            Prom --> Dash
+        subgraph Stage5 ["5. Registro (publish — solo push)"]
+            Hub["Docker Hub: SHA + develop / latest"]
         end
 
-        Stage1 --> Stage2
-        QG -- Superado (Passed) --> Stage3
-        QG -- Falla Crítica Detectada --> Fail["🛑 Pipeline Interrumpido Automáticamente (IE6)"]
-        Stage3 --> Stage4
-        Stage4 --> Stage5
+        subgraph Stage6 ["6. Producción (production — solo main + aprobación)"]
+            Gate{"Aprobación manual\nEnvironment: production"}
+            EKS["Kustomize + AWS EKS + Istio (mTLS & HTTPS)"]
+            Verify["Pruebas aceptación HTTPS\n(rollout undo si falla)"]
+            CW["Métricas Vicity/CICD -> CloudWatch"]
+            Gate --> EKS --> Verify --> CW
+        end
+
+        Stage1 --> Stage2 --> Stage3 --> Stage4 --> Stage5 --> Stage6
     end
-
-    Ingress --> Success(["🚀 Microservicios Operativos y Observables en AWS"])
 ```
 
 ---
@@ -115,66 +115,60 @@ flowchart TD
 
 ```text
 ├── .github/
-│   ├── branch-protection-rules.json  # Definición inmutable de Branch Protection Rules (IE5)
+│   ├── branch-protection-rules.json  # Reglas de Branch Protection (IE5)
 │   ├── dependabot.yml                # Escaneo programado de dependencias npm y actions
 │   └── workflows/
-│       ├── ci.yml                    # Pipeline CI/CD integral (Tests, SonarCloud QG, Docker, Deploy AWS)
+│       ├── ci.yml                    # Pipeline CI/CD EFT (Test en contenedor, SAST, Trivy, Compose, Docker Hub, EKS)
 │       └── ie3-metrics.yml           # Recolección automatizada de métricas de build y cobertura
-├── .sonarcloud.properties            # Configuración de exclusiones de SonarCloud Automatic Analysis
+├── .gitleaks.toml                    # Configuración de detección de secretos
+├── .sonarcloud.properties            # Exclusiones de SonarCloud Automatic Analysis
 ├── sonar-project.properties          # Configuración de SonarCloud / SonarScanner CI
+├── CONTRIBUTING.md                   # Estrategia GitFlow, Conventional Commits y flujo de PR
 ├── docker-compose.yml                # Stack multi-contenedor de producción (Backend + Frontend)
 ├── docker-compose.dev.yml            # Overlay de desarrollo local con recarga en vivo
 ├── docker-compose.monitoring.yml     # Stack de observabilidad (Prometheus + Grafana + Blackbox)
 ├── docs/
-│   ├── EP3_DOY0101_Estudiante.pdf    # Enunciado y rúbrica oficial de la evaluación (EP3)
-│   ├── CHECKLIST_EP3.md              # Matriz de delegación, verificación y checklist 100%
-│   ├── TOMA_DE_DECISIONES.md         # Informe técnico (IE4), métricas operativas y ética de IA
-│   ├── POLITICAS_CUMPLIMIENTO_Y_AUDITORIA_IE5.md # Políticas de calidad y Branch Protection (IE5)
-│   ├── PROTOCOLO_PRUEBA_FAIL_SAFE_IE6.md         # Protocolo y evidencia de falla crítica (IE6)
-│   ├── EVIDENCIAS_IE2_PAULO_RIVAS.md             # Evidencias de infraestructura AWS y K8s (IE2)
-│   ├── KEVIN_ENTREGA_EP3.md                      # Informe de entrega de observabilidad (IE1 e IE3)
-│   ├── KEVIN_ANALISIS_OBSERVABILIDAD.md          # Análisis de telemetría y correlación operativa
-│   ├── KEVIN_DASHBOARD_IE3.md                    # Especificación de paneles de Grafana
-│   ├── KEVIN_METRICAS.md                         # Catálogo de métricas y consultas PromQL
-│   ├── KEVIN_STACK_MONITOREO.md                  # Arquitectura del stack Prometheus/Grafana
-│   ├── KEVIN_LOGGING.md                          # Pipeline y formato de logs estructurados
-│   └── evidencias/                               # 10 Capturas PNG de alta resolución (IE4-IE6)
+│   ├── EFT_ENTREGA.md                # Guía principal EFT, GitFlow, decisiones técnicas y reflexiones
+│   ├── CHECKLIST_EP3.md              # Matriz histórica de verificación EP3
+│   ├── TOMA_DE_DECISIONES.md         # Informe técnico de decisiones basadas en métricas (EP3)
+│   ├── POLITICAS_CUMPLIMIENTO_Y_AUDITORIA_IE5.md
+│   ├── PROTOCOLO_PRUEBA_FAIL_SAFE_IE6.md
+│   ├── EVIDENCIAS_IE2_PAULO_RIVAS.md
+│   ├── KEVIN_*.md                    # Documentación de observabilidad, métricas y logging
+│   └── evidencias/                   # Capturas de respaldo
 ├── backend/                          # Microservicio Backend REST MVC (Node.js)
-│   ├── src/
-│   │   ├── controllers/              # Controladores de catálogo y órdenes
-│   │   ├── middleware/               # Logger HTTP estructurado y CORS
-│   │   ├── observability/            # Métricas Prometheus (/metrics) y logger JSON
-│   │   ├── router.js                 # Enrutador REST nativo
-│   │   └── server.js                 # Servidor HTTP con healthcheck (/api/health, /healthz)
-│   ├── tests/
-│   │   ├── backend.test.js           # 10 Pruebas unitarias de endpoints y negocio
-│   │   └── observability.test.js     # 2 Pruebas de telemetría y logging estructurado
-│   ├── Dockerfile                    # Contenerización Multi-Stage con usuario no-root
-│   └── package.json                  # Scripts y dependencias (prom-client)
+│   ├── src/                          # Controladores, middleware, observabilidad (/metrics), router y server
+│   ├── tests/                        # Pruebas unitarias de endpoints, negocio y observabilidad
+│   ├── Dockerfile                    # Multi-stage (builder, test, production sin npm y USER node)
+│   └── package.json
 ├── frontend/                         # Cliente Web SPA y Servidor Gateway (Node.js)
 │   ├── public/                       # Shell HTML e iconos
 │   ├── src/                          # Componentes, vistas SPA, catálogo y store
 │   ├── observability/                # Métricas (/metrics), logger y trace propagation
-│   ├── tests/
-│   │   ├── frontend.test.js          # 10 Pruebas unitarias de componentes e interfaz
-│   │   └── observability.test.js     # 6 Pruebas del servidor gateway, salud y proxy
-│   ├── Dockerfile                    # Contenerización Multi-Stage
-│   └── package.json                  # Scripts y dependencias
-├── k8s/                              # Manifiestos declarativos Kubernetes en AWS (Paulo Rivas)
+│   ├── tests/                        # Pruebas unitarias de componentes, gateway y métricas
+│   ├── Dockerfile                    # Multi-stage (builder, test, production sin npm y USER node)
+│   └── package.json
+├── infra/
+│   ├── eks/                          # Scripts de aprovisionamiento EKS, Istio, CloudWatch y carga
+│   └── cloudwatch/dashboard.json     # Dashboard CloudWatch Vicity-EFT
+├── k8s/                              # Manifiestos Kubernetes (base EP3 por Paulo Rivas; EKS/Istio/HPA/PDB EFT por Alexsander Rosales)
 │   ├── namespace.yaml                # Namespace aislado vicity
-│   ├── backend-deployment.yaml       # Deployment Backend con resource limits y probes
+│   ├── backend-deployment.yaml       # Deployment Backend endurecido con probes y spread
 │   ├── backend-service.yaml          # ClusterIP backend (puerto 3000)
-│   ├── frontend-deployment.yaml      # Deployment Frontend con probes
-│   ├── frontend-service.yaml         # NodePort frontend (puerto 80 / 30080)
-│   ├── ingress.yaml                  # Enrutamiento Ingress / y /api
-│   └── kustomization.yaml            # Consolidación de recursos
-├── observability/                    # Stack completo de observabilidad (Kevin Gallardo)
+│   ├── frontend-deployment.yaml      # Deployment Frontend endurecido con probes y spread
+│   ├── frontend-service.yaml         # ClusterIP frontend (puerto 80)
+│   ├── hpa.yaml                      # HorizontalPodAutoscaler (ContainerResource CPU 60%)
+│   ├── pdb.yaml                      # PodDisruptionBudget (minAvailable: 1)
+│   ├── istio/                        # Gateway HTTPS, VirtualService, DestinationRule y mTLS STRICT
+│   └── kustomization.yaml            # Gestión declarativa e inyección de tags SHA
+├── observability/                    # Stack local de observabilidad (base EP3 por Kevin Gallardo)
 │   ├── prometheus/                   # Configuración y reglas de alertas PromQL
-│   ├── grafana/                      # Dashboards aprovisionados (ep3-kevin-gallardo.json)
+│   ├── grafana/                      # Dashboards aprovisionados
 │   ├── logging/                      # Pipeline de recolección FluentBit
 │   ├── blackbox/                     # Configuración de probes HTTP Blackbox Exporter
 │   └── kubernetes/                   # ServiceMonitors y scrape configs
-└── scripts/ie3/                      # Scripts de validación PromQL y extracción LCOV
+├── scripts/ie3/                      # Scripts de validación PromQL y extracción LCOV
+└── tests/acceptance/                 # Pruebas E2E de aceptación sobre entorno desplegado
 ```
 
 ---
@@ -182,7 +176,7 @@ flowchart TD
 ## ⚙️ Ejecución y Pruebas Locales
 
 ### Requisitos Previos
-* [Node.js](https://nodejs.org/) v18+ (LTS recomendado).
+* [Node.js](https://nodejs.org/) v24+ (usado en `Dockerfiles` y CI; compatible con v20+ localmente).
 * [Docker](https://www.docker.com/) y Docker Compose instalados.
 * [Git](https://git-scm.com/) configurado localmente.
 
@@ -198,7 +192,7 @@ cd ../frontend
 npm test
 ```
 
-### 2. Cobertura de pruebas (IE2)
+### 2. Cobertura de pruebas y pruebas de aceptación
 
 Cada módulo conserva `npm test` y expone `npm run test:coverage`, que genera salida legible y LCOV mediante `c8`:
 
@@ -253,7 +247,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 
 En desarrollo el servidor envía `Cache-Control: no-cache`, de modo que el navegador no muestra versiones antiguas.
 
-El pipeline de CI **no** usa este overlay: sigue construyendo y validando las imágenes de producción con `docker-compose.yml` (IE1 e IE4).
+El pipeline de CI **no** usa este overlay: construye la etapa `test` dentro del contenedor y valida las imágenes de producción con `docker-compose.yml` ejecutando `node --test tests/acceptance/*.test.mjs`.
 
 #### 3.3 Comandos útiles
 
@@ -262,63 +256,47 @@ npm run ps         # estado de los servicios
 npm run logs       # logs en streaming
 npm run smoke      # healthcheck + frontend en una línea
 npm run down       # detener el stack
+BASE_URL=http://localhost:5000 node --test tests/acceptance/*.test.mjs  # pruebas de aceptación
 ```
 
 ---
 
-## 📊 Matriz de Cumplimiento de Rúbrica EP3 (100% Muy Buen Desempeño)
+## 📊 Resumen de Entregables EFT y Base EP3
 
-Para el detalle completo de tareas, responsables, comandos de prueba y criterios de verificación, consultar la matriz maestra en [**`docs/CHECKLIST_EP3.md`**](./docs/CHECKLIST_EP3.md).
+El detalle operativo de la entrega final, el mapa de requisitos hacia archivos y los comandos de EKS/Istio/CloudWatch se centralizan en [**`docs/EFT_ENTREGA.md`**](./docs/EFT_ENTREGA.md). La trazabilidad histórica de la etapa anterior se conserva en [**`docs/CHECKLIST_EP3.md`**](./docs/CHECKLIST_EP3.md).
 
-| Indicador | Ponderación | Responsable | Criterio de Logro (100% Muy Buen Desempeño) | Estado |
-| :--- | :---: | :---: | :--- | :---: |
-| **IE1: Monitoreo & Logs** | **20%** | **Kevin** | Herramientas como Prometheus o AWS CloudWatch configuradas con visualización de logs estructurados, métricas de uso, errores y disponibilidad de todos los microservicios. | 🟢 Completado |
-| **IE2: Despliegue K8s AWS** | **20%** | **Paulo** | Despliegue eficaz de microservicios en clúster Kubernetes en AWS con configuraciones automatizadas de monitoreo, trazabilidad y observabilidad. | 🟢 Completado |
-| **IE3: Dashboards CI/CD** | **10%** | **Kevin** | Dashboards funcionales con las 4 métricas clave (tiempo de despliegue, cobertura, CPU/RAM, errores) integrados al proceso CI/CD. | 🟢 Completado |
-| **IE4: Documentación Técnica** | **10%** | **Alexsander** | Documentación clara de la integración de herramientas y justificación fundada de su aporte a la toma de decisiones técnicas. | 🟢 Completado |
-| **IE5: Cumplimiento y Auditoría**| **20%** | **Alexsander** | Políticas rigurosas con SonarCloud (`pruebaDevops3`), Branch Protection Rules y auditorías de seguridad automatizadas. | 🟢 Completado |
-| **IE6: Bloqueo Fallas Críticas** | **20%** | **Alexsander** | Mecanismos de validación automatizados que interrumpen el pipeline ante fallas críticas de seguridad o calidad (fail-on-error). | 🟢 Completado |
-
-> 📁 **Evidencias y Verificación Técnica:**
-> Todas las evidencias de ejecución, capturas y salidas de consola requeridas por la rúbrica se gestionan en [**`docs/CHECKLIST_EP3.md`**](./docs/CHECKLIST_EP3.md) y se almacenan en el directorio [**`docs/evidencias/`**](./docs/evidencias/).
+| Área EFT | Implementación en el Repositorio | Estado |
+| :--- | :--- | :---: |
+| **GitFlow y Gobernanza** | Ramas `main`, `develop`, `feature/*`, `hotfix/*` ([`CONTRIBUTING.md`](./CONTRIBUTING.md)) + Branch Protection | 🟢 Implementado |
+| **Pruebas en Contenedor** | Etapa `test` en `backend/Dockerfile` y `frontend/Dockerfile` (`node:24-alpine`, LCOV) | 🟢 Implementado |
+| **Seguridad SAST / SCA / Secretos** | `npm audit`, Dependabot, Gitleaks, reglas propias, SonarCloud Quality Gate y Trivy | 🟢 Implementado |
+| **Aceptación y Docker Hub** | `tests/acceptance/acceptance.test.mjs` sobre Docker Compose previo al push a Docker Hub | 🟢 Implementado |
+| **Kubernetes AWS EKS + Istio** | `infra/eks/`, `k8s/` (Kustomize, HPA, PDB) y `k8s/istio/` (mTLS STRICT, HTTPS, afinidad) | 🟢 Implementado |
+| **Observabilidad y CloudWatch** | `/metrics`, logs JSON, Prometheus/Kiali, Grafana y `infra/eks/3-cloudwatch.sh` (`Vicity-EFT`) | 🟢 Implementado |
+| **Aprobación en Producción** | Environment `production` en GitHub Actions + verificación HTTPS + `rollout undo` si falla | 🟢 Implementado |
 
 ---
 
-## 🔍 Trazabilidad, Gobernanza y Toma de Decisiones Técnicas (IE4)
+## 🔍 Trazabilidad, Gobernanza y Toma de Decisiones Técnicas
 
-La trazabilidad del ciclo de vida en esta etapa vincula el desarrollo, las compuertas de seguridad, el despliegue orquestado y la observabilidad en tiempo real:
+La trazabilidad del ciclo de vida vincula el control de versiones, las compuertas de seguridad, el artefacto inmutable, el despliegue orquestado y la observabilidad en tiempo real:
 
-1. **Trazabilidad de Código a Clúster:** Cada imagen y despliegue en Kubernetes se etiqueta con el hash SHA del commit (`$GITHUB_SHA`) y la rama de trabajo, garantizando correlación directa entre código y pods en ejecución.
-2. **Compuertas de Calidad y Cumplimiento Normativo (IE5 & IE6):** Ningún artefacto avanza a la etapa de despliegue en la nube sin superar las pruebas unitarias automatizadas y el Quality Gate estricto de SonarCloud con cero vulnerabilidades críticas.
-3. **Observabilidad para Toma de Decisiones Técnicas:** Los dashboards personalizados consolidan métricas clave de consumo de recursos y tasas de error, permitiendo decisiones proactivas sobre autoescalado horizontal (HPA), límites de memoria y rollbacks automatizados.
-4. **Auditoría Continua e Inmutable:** Cada ejecución en GitHub Actions genera registros de despliegue auditables con autor, timestamp UTC y verificación de salud de los endpoints.
+1. **Trazabilidad de Código a Clúster:** Cada imagen en Docker Hub y cada despliegue con Kustomize en AWS EKS se etiqueta con el hash SHA del commit (`$GITHUB_SHA`) y queda registrado en `kubernetes.io/change-cause` y `$GITHUB_STEP_SUMMARY`.
+2. **Compuertas de Calidad y Seguridad (*Fail-Safe*):** Ningún artefacto se publica ni despliega sin superar las pruebas unitarias en contenedor, `npm audit`, Gitleaks, SonarCloud Quality Gate y el escaneo de Trivy con cero hallazgos `HIGH`/`CRITICAL` corregibles.
+3. **Observabilidad para Toma de Decisiones Técnicas:** Prometheus, Kiali y AWS CloudWatch (`Vicity/CICD` + `Vicity/App`) permiten correlacionar duración del pipeline, cobertura LCOV, errores `5xx` y consumo de CPU del contenedor para gobernar el `HPA` y ejecutar rollbacks automáticos ante fallas en producción.
+4. **Control de Cambios en Producción:** El Environment `production` exige aprobación humana previa al despliegue en EKS, y el trabajo previo se respalda de forma auditable en GitFlow.
 
 ---
 
 ## 🤖 Declaración de Uso Ético de Inteligencia Artificial
 
-En cumplimiento con la política institucional de Duoc UC sobre el uso ético de tecnologías de inteligencia artificial:
-* **Herramientas empleadas:** Antigravity CLI / Asistente IA.
-* **Finalidad:** Apoyo en redacción estructurada, generación de diagramas Mermaid y estructuración de checklists técnicos de verificación.
-* **Autoría y Responsabilidad:** Todas las ideas, análisis, configuraciones de infraestructura en AWS, métricas y decisiones técnicas son de autoría y responsabilidad exclusiva del equipo de estudiantes.
+En cumplimiento con la política institucional de Duoc UC sobre el uso ético de inteligencia artificial ([bibliotecas.duoc.cl/ia](https://bibliotecas.duoc.cl/ia)):
+* **Herramientas empleadas:** Claude Code (Anthropic) y Antigravity CLI.
+* **Finalidad:** Apoyo en revisión del repositorio contra la pauta y generación/actualización de configuraciones técnicas (`ci.yml`, Dockerfiles, `k8s/`, `infra/`, pruebas de aceptación), diagramas Mermaid y estructura/borradores de documentación.
+* **Validación:** El equipo revisa, valida y asume la responsabilidad de todo el contenido entregado.
 
 ---
 
-## ✍️ Reflexiones Individuales de Aprendizaje (Obligatorias - EP3)
+## ✍️ Reflexiones Individuales y Justificaciones
 
-> *Nota institucional:* Sección obligatoria redactada de manera individual por cada integrante sin asistencia de IA al culminar la evaluación, detallando su aprendizaje en observabilidad, orquestación en la nube y gobernanza DevOps.
-
-### 1. Reflexión de Alexsander Rosales (Tech Lead, Security & Governance Engineer)
-A lo largo de este proyecto en **DOY0101**, asumir el rol de Tech Lead y responsable de la gobernanza y seguridad del pipeline me ha permitido comprender que DevOps no es simplemente la automatización de despliegues rápidos, sino la construcción de una disciplina de ingeniería donde la **confiabilidad, la prevención y la trazabilidad** son principios innegociables.
-
-Uno de los aprendizajes más profundos que obtuve fue comprender el verdadero valor del paradigma **Shift-Left Security**. Al implementar herramientas como **SonarCloud** y `npm audit` integradas de forma nativa en el flujo de GitHub Actions con un **Quality Gate estricto**, experimenté cómo la seguridad se transforma en una compuerta objetiva. Ver cómo el pipeline se interrumpe de manera incondicional ante una vulnerabilidad crítica (con código de salida `exit 1`), bloqueando físicamente el botón de merge a través de las Branch Protection Rules de GitHub, me demostró que el software seguro no se logra confiando en la buena voluntad de las personas, sino diseñando sistemas con arquitectura **fail-safe**: sistemas donde el fallo es visible de inmediato y la propagación del riesgo hacia producción resulta matemáticamente imposible.
-
-En el ámbito de la observabilidad, entender la correlación entre métricas operativas y calidad de código cambió mi perspectiva técnica. Una compuerta de calidad no termina cuando el código se despliega; continúa a través de la telemetría de Prometheus y CloudWatch. Diagnosticar cómo un error en el manejo del *Event Loop* o una fuga de memoria puede derivar en una degradación masiva de latencia o en la muerte de un contenedor por *OOMKilled* me enseñó que las métricas de observabilidad son la única fuente de verdad empírica para fundamentar decisiones complejas, tales como ordenar un rollback automatizado o redefinir los límites de CPU y memoria de un pod.
-
-Finalmente, coordinar las responsabilidades con Kevin (en dashboards y métricas) y Paulo (en la orquestación cloud con Kubernetes en AWS) representó un ejercicio de madurez profesional. Aprender a definir contratos claros de integración (como la exposición estandarizada del endpoint `/metrics` y las comprobaciones de salud en `/api/health`) fue la clave para que la infraestructura y el código ensamblaran sin fisuras. Esta experiencia en Duoc UC consolida mi convicción de que un ingeniero DevOps de excelencia debe ser capaz de fusionar una visión holística de la arquitectura de software con el rigor técnico necesario para proteger el negocio y los usuarios finales.
-
-### 2. Reflexión de Kevin (Observability & Dashboards Engineer)
-> *[Espacio reservado para redacción individual al cierre del encargo EP3]*
-
-### 3. Reflexión de Paulo Rivas (Cloud & Infrastructure Engineer - AWS Specialist)
-Durante el desarrollo de esta Evaluación Parcial 3, consolidé la transición desde la orquestación básica con contenedores hacia un entorno cloud-native orquestado con Kubernetes sobre infraestructura elástica en AWS. Aprovisionar el clúster de control-plane, definir manifiestos declarativos desacoplados para backend y frontend con sondas de salud (liveness y readiness probes) y configurar límites estrictos de CPU y memoria me permitió comprender la importancia de la alta disponibilidad y la resiliencia en arquitecturas productivas. Asimismo, vincular el monitoreo nativo a través del agente de CloudWatch y la exposición balanceada de servicios demostró que el aprovisionamiento de infraestructura moderno debe concebirse de manera inseparable con la observabilidad continua. Esta experiencia reforzó mi capacidad para estructurar despliegues automatizados, auditables y gobernados bajo estándares DevOps reales.
+La justificación de GitFlow frente a GitHub Flow y Trunk-Based Development, las justificaciones técnicas de la entrega y las reflexiones individuales de **Alexsander Rosales**, **Kevin Gallardo** y **Paulo Rivas** están documentadas en [**`docs/EFT_ENTREGA.md`**](./docs/EFT_ENTREGA.md#reflexiones-individuales).

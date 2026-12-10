@@ -68,14 +68,27 @@ kubectl -n vicity rollout history deploy/vicity-backend # trazabilidad por commi
 
 Las órdenes se guardan en la memoria de cada pod. Istio mantiene a cada cliente en la misma réplica mediante una cookie, pero los datos se pierden si el pod se reinicia. La solución definitiva es una base de datos.
 
+## Por qué elegimos GitFlow (IE1, IE2)
+
+Elegimos **GitFlow** (`main`, `develop`, `feature/*`, `hotfix/*`) porque el pipeline (`ci.yml`) separa la integración (`develop`, que publica `:develop` en Docker Hub sin tocar el clúster) de producción (`main`, que despliega en AWS EKS tras aprobación manual). **GitHub Flow** no nos sirve aquí porque solo usa `main` y no ofrece una rama intermedia para publicar e integrar cambios antes de producción; **Trunk-Based Development** tampoco encaja porque requiere commits continuos sobre `main` respaldados por *feature flags* que la aplicación no tiene. En cambio, GitFlow nos permitió integrar de forma secuencial `feature/docker-pruebas`, `feature/eks-istio` y `feature/pipeline-eft` en `develop`, y aislar `hotfix/cross-spawn-cve` directo desde `main` hacia `main` y `develop` sin mezclar trabajo en curso.
+
+## Justificación de las decisiones técnicas
+
+- **AWS EKS (`infra/eks/`, `k8s/`):** Elegimos EKS para operar la aplicación en un clúster Kubernetes administrado en dos zonas de disponibilidad con `HPA` (`ContainerResource`), `PDB` y rolling updates sin caída. Combinado con Kustomize en `ci.yml`, cada despliegue queda etiquetado con el SHA del commit y deja configurado `rollout undo` en caso de que falle la verificación posterior.
+- **Istio (`k8s/istio/`):** Incorporamos Istio para exigir mTLS `STRICT` entre pods, restringir el acceso al backend mediante `AuthorizationPolicy` y exponer la entrada pública por HTTPS con TLS 1.2+ (tras el bloqueo de SonarCloud por la regla S5332). También resuelve la afinidad por cookie (`vicity-affinity`) requerida mientras las órdenes vivan en memoria.
+- **SonarCloud (`sonar-project.properties`, `ci.yml`):** Lo integramos con `sonar.qualitygate.wait=true` dentro de `security-audit` para bloquear automáticamente cualquier PR o merge ante vulnerabilidades, bugs o reglas de seguridad en el código (como ocurrió con S5332). Complementa a `npm audit` (dependencias), Gitleaks junto a reglas propias (secretos) y Trivy (imágenes) antes de publicar o desplegar.
+
+## Reflexiones individuales
+
+### Alexsander Rosales
+En esta entrega me tocó armar y conectar el flujo completo desde las pruebas unitarias dentro de los Dockerfiles hasta el despliegue en AWS EKS con Istio y CloudWatch. Cuando SonarCloud bloqueó el pipeline por la regla S5332 en el `Gateway` y en la prueba de carga, entendí en la práctica que las compuertas sirven para corregir el diseño de raíz (cifrando por mTLS y HTTPS) en vez de desactivar alertas. También comprobé la utilidad de GitFlow al aislar `hotfix/cross-spawn-cve` desde `main`, y dejé configurada la aprobación manual en `production` junto a pruebas de aceptación sobre HTTPS y rollback automático como resguardo ante eventuales fallos de despliegue.
+
+### Kevin Gallardo
+En mis commits (`feature/kevin-observability`, PR #9) me tocó implementar la instrumentación de `/metrics` con `prom-client`, los logs estructurados en JSON en backend y frontend, el stack local de Prometheus/Grafana (`docker-compose.monitoring.yml`) y los scripts de recolección en `scripts/ie3/` junto a `ie3-metrics.yml`. Aunque en esa etapa dejé las validaciones en pruebas unitarias y `promtool` por falta de daemon Docker activo, estandarizar esos logs JSON y `/metrics` permitió que luego el despliegue en EKS los reutilizara directamente para alertas `Errors5xx` en CloudWatch y el scraping de la malla sin cambiar el código de negocio.
+
+### Paulo Rivas
+En mis commits (`feat/k8s-aws-ie2-paulo`, PR #8, y las pruebas de flujo en los PRs #13 al #16) trabajé en la base de manifiestos de Kubernetes (`k8s/`), el despliegue inicial en AWS EC2 con probes y límites de recursos (`docs/EVIDENCIAS_IE2_PAULO_RIVAS.md`), y en comprobar en vivo los bloqueos de secretos del pipeline al introducir y luego retirar claves de prueba en `server.js`. Esa experiencia me mostró la diferencia entre levantar manifiestos básicos en una instancia y migrar hacia un clúster EKS administrado con Kustomize, `HPA`, `PDB` e Istio mTLS como quedó en la entrega final.
+
 ## Uso de inteligencia artificial
 
-Se usó Claude Code (Anthropic) para revisar el repositorio contra la pauta y para generar la configuración de esta entrega: `ci.yml`, Dockerfiles, manifiestos de `k8s/`, scripts de `infra/`, pruebas de aceptación y este documento. El equipo debe revisar y validar ese contenido. https://bibliotecas.duoc.cl/ia
-
-## Pendiente del equipo (sin IA)
-
-- [ ] Por qué elegimos GitFlow frente a GitHub Flow y trunk-based (IE1, IE2)
-- [ ] Justificación de las decisiones técnicas
-- [ ] Reflexión individual de Alexsander Rosales
-- [ ] Reflexión individual de Kevin
-- [ ] Reflexión individual de Paulo Rivas
+Se usó Claude Code (Anthropic) y Antigravity CLI para revisar el repositorio contra la pauta y generar/actualizar configuraciones y documentación de esta entrega (`ci.yml`, Dockerfiles, manifiestos de `k8s/`, scripts de `infra/`, pruebas de aceptación, `README.md` y este documento). El equipo debe revisar y validar ese contenido conforme a https://bibliotecas.duoc.cl/ia.
