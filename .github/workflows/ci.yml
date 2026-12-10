@@ -66,12 +66,12 @@ jobs:
         with:
           fetch-depth: 0 # Gitleaks y SonarCloud usan el historial
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: coverage-backend
           path: backend/coverage
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: coverage-frontend
           path: frontend/coverage
@@ -210,7 +210,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: image-*
       - run: for f in image-*/image.tar.gz; do docker load < "$f"; done
@@ -237,7 +237,7 @@ jobs:
       matrix:
         module: [backend, frontend]
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: image-${{ matrix.module }}
 
@@ -343,7 +343,7 @@ jobs:
           kubectl -n vicity get pods
           for s in backend frontend; do kubectl -n vicity rollout undo deployment/vicity-$s || true; done
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: coverage-*
 
