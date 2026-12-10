@@ -1,0 +1,31 @@
+# Balanceo y circuit breaker.
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: backend
+spec:
+  host: backend-service
+  trafficPolicy:
+    loadBalancer:
+      # Las órdenes viven en la memoria de cada pod: la cookie mantiene
+      # a cada cliente en la misma réplica.
+      consistentHash:
+        httpCookie:
+          name: vicity-affinity
+          path: /
+          ttl: 3600s
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 30s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: frontend
+spec:
+  host: frontend-service
+  trafficPolicy:
+    loadBalancer:
+      simple: LEAST_REQUEST

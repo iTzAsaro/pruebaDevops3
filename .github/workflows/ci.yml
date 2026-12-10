@@ -1,42 +1,33 @@
 # =============================================================================
-# PIPELINE CI/CD — EVALUACIÓN PARCIAL N°3 (EP3) — DUOC UC (DOY0101)
-# =============================================================================
-# Repositorio Oficial: iTzAsaro/pruebaDevops3
-# Integrantes & Roles EP3:
-#   • Alexsander Rosales: Tech Lead, Security & Governance (IE4, IE5, IE6)
-#   • Paulo Rivas:        Cloud & Infrastructure AWS Specialist (IE2)
-#   • Kevin:              Observability & Dashboards Engineer (IE1, IE3)
+# PIPELINE CI/CD — EVALUACIÓN FINAL TRANSVERSAL (EFT) — DUOC UC (DOY0101)
 #
-# Matriz de Dependencias y Compuertas Fail-Safe:
-#   [unit-tests] ──────┐
-#                      ▼
-#              [security-audit] (IE5 & IE6: npm audit, SAST, secret-scan)
-#                      │
-#                      ▼
-#               [docker-build] (needs: [unit-tests, security-audit])
-#                      │
-#                      ├──────────────────────────┐
-#                      ▼                          ▼
-#              [deploy-simulated] (IE4)    [deploy-cloud] (IE2 & IE4)
-#              (needs: [all])              (needs: [all], branch: main)
+#   unit-tests ─► security-audit ─► docker-build ─► acceptance ─► publish ─► production
+#   (en contenedor) (npm, secretos,   (imagen +      (Compose)    (Docker    (EKS + Istio,
+#                    SonarCloud)       Trivy)                      Hub)       con aprobación)
+#
+# Cada etapa necesita que la anterior termine bien: un fallo detiene el despliegue.
+#   PR a main/develop ... hasta acceptance
+#   push a develop ...... hasta publish
+#   push a main ......... hasta production
 # =============================================================================
-
-name: CI/CD Pipeline - DevOps EP3
+name: CI/CD Pipeline - DevOps EFT
 
 on:
   push:
-    branches:
-      - main
-      - develop
+    branches: [main, develop]
   pull_request:
-    branches:
-      - main
-      - develop
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER: vicity-eks
 
 jobs:
-  # =========================================================================
-  # FASE 1: PRUEBAS AUTOMATIZADAS & COBERTURA (Soporte de Calidad Base)
-  # =========================================================================
+  # 1. Pruebas unitarias dentro del contenedor -------------------------------
+  # Los nombres de los dos primeros jobs los exige Branch Protection: no cambiarlos.
   unit-tests:
     name: Pruebas Unitarias Automatizadas
     runs-on: ubuntu-latest
@@ -44,34 +35,20 @@ jobs:
       matrix:
         module: [backend, frontend]
     steps:
-      - name: Checkout del código fuente
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Configurar Node.js (LTS v20)
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: ${{ matrix.module }}/package-lock.json
+      - name: Construir imagen de pruebas (${{ matrix.module }})
+        run: docker build --target test -t test-${{ matrix.module }} ./${{ matrix.module }}
 
-      - name: Instalar dependencias del ${{ matrix.module }}
-        working-directory: ./${{ matrix.module }}
-        run: npm ci --ignore-scripts
+      - name: Ejecutar pruebas y cobertura dentro del contenedor (${{ matrix.module }})
+        run: docker run --name tests test-${{ matrix.module }}
 
-      - name: Ejecutar Suite de Pruebas Unitarias (${{ matrix.module }})
-        working-directory: ./${{ matrix.module }}
-        run: npm test
-
-      - name: Generar cobertura LCOV (${{ matrix.module }})
-        working-directory: ./${{ matrix.module }}
+      - name: Extraer cobertura LCOV (${{ matrix.module }})
         run: |
-          npm run test:coverage
-          if [ -f coverage/lcov.info ]; then
-            sed -i 's#SF:src/#SF:${{ matrix.module }}/src/#' coverage/lcov.info
-          fi
+          docker cp tests:/app/coverage ${{ matrix.module }}/coverage
+          sed -i 's#^SF:#SF:${{ matrix.module }}/#' ${{ matrix.module }}/coverage/lcov.info
 
       - name: Publicar cobertura (${{ matrix.module }})
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-${{ matrix.module }}
@@ -79,51 +56,37 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # =========================================================================
-  # FASE 2: SEGURIDAD, SAST, ESCANEO DE SECRETOS & QUALITY GATE (IE5 & IE6)
-  # Responsable: Alexsander Rosales (Tech Lead, Security & Governance)
-  #   - IE5: Políticas de Cumplimiento y Auditoría Automatizada (20%)
-  #   - IE6: Mecanismo de Bloqueo ante Fallas Críticas / Fail-Safe (20%)
-  # =========================================================================
+  # 2. Dependencias, secretos y calidad de código ----------------------------
   security-audit:
     name: Escaneo de Seguridad SAST & Quality Gate
     runs-on: ubuntu-latest
     needs: [unit-tests]
-    env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
-      - name: Checkout del código fuente
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # Gitleaks y SonarCloud usan el historial
 
-      - name: Descargar reporte de cobertura (Backend)
-        uses: actions/download-artifact@v4
-        continue-on-error: true
+      - uses: actions/download-artifact@v4
         with:
           name: coverage-backend
           path: backend/coverage
 
-      - name: Descargar reporte de cobertura (Frontend)
-        uses: actions/download-artifact@v4
-        continue-on-error: true
+      - uses: actions/download-artifact@v4
         with:
           name: coverage-frontend
           path: frontend/coverage
 
-      - name: Configurar Node.js para análisis de seguridad
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
-      # 1. Auditoría estricta de dependencias (npm audit) - IE5 & IE6
       - name: Escaneo de vulnerabilidades en dependencias (Backend)
         working-directory: ./backend
         run: |
           set -euo pipefail
           echo "🔍 [Backend] Ejecutando npm audit (umbral estricto: high)..."
           npm audit --audit-level=high || {
-            echo "🛑 [BLOQUEO FAIL-SAFE IE6] Vulnerabilidades High/Critical detectadas en dependencias de Backend."
+            echo "🛑 [BLOQUEO FAIL-SAFE] Vulnerabilidades High/Critical detectadas en dependencias de Backend."
             echo "El pipeline se interrumpe inmediatamente para proteger el entorno productivo."
             exit 1
           }
@@ -134,28 +97,24 @@ jobs:
           set -euo pipefail
           echo "🔍 [Frontend] Ejecutando npm audit (umbral estricto: high)..."
           npm audit --audit-level=high || {
-            echo "🛑 [BLOQUEO FAIL-SAFE IE6] Vulnerabilidades High/Critical detectadas en dependencias de Frontend."
+            echo "🛑 [BLOQUEO FAIL-SAFE] Vulnerabilidades High/Critical detectadas en dependencias de Frontend."
             echo "El pipeline se interrumpe inmediatamente para proteger el entorno productivo."
             exit 1
           }
 
-      # 2. Escaneo de Secretos y Detección de Fugas de Credenciales (IE5 & IE6)
-      - name: Escaneo de Secretos y Credenciales Expuestas (Gitleaks / Regex Detector)
+      - name: Escaneo de secretos en todo el historial (Gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.30.1 detect \
+            --source=/repo --config=/repo/.gitleaks.toml --gitleaks-ignore-path=/repo \
+            --redact --no-banner
+
+      - name: Escaneo de Secretos y Credenciales Expuestas (reglas propias)
         run: |
           set -euo pipefail
           echo "=========================================================="
-          echo "🔐 ESCANEO DE SEGURIDAD: DETECCIÓN DE SECRETOS Y CREDENCIALES (IE5 & IE6)"
+          echo "🔐 ESCANEO DE SEGURIDAD: DETECCIÓN DE SECRETOS Y CREDENCIALES"
           echo "=========================================================="
           
-          # Si el binario gitleaks está presente en el entorno, ejecutarlo con la configuración oficial
-          if command -v gitleaks &> /dev/null; then
-            echo "🔍 Ejecutando Gitleaks con .gitleaks.toml..."
-            gitleaks detect --config=.gitleaks.toml --verbose --redact || {
-              echo "🛑 [BLOQUEO FAIL-SAFE IE6] Gitleaks detectó secretos en el repositorio."
-              exit 1
-            }
-          fi
-
           FAIL_LEAKS=0
 
           echo "🔍 [1/5] Verificando ausencia de llaves privadas embebidas (RSA, SSH, PGP, EC)..."
@@ -177,7 +136,7 @@ jobs:
           fi
 
           echo "🔍 [4/5] Verificando patrones de secretos o passwords hardcodeados..."
-          if grep -rnEI --exclude-dir={.git,node_modules,coverage,docs} -iE "(api[_-]?key|secret[_-]?key|client[_-]?secret|jwt[_-]?secret)\s*[:=]\s*['\"][A-Za-z0-9/+=._-]{16,}['\"]" .; then
+          if grep -rnEI --exclude-dir={.git,node_modules,coverage,docs} -iE "(api[_-]?key|secret[_-]?key|client[_-]?secret|jwt[_-]?secret)\s*[:=]\s*['\"][^'\" ]{8,}['\"]" .; then
             echo "❌ [ERROR CRÍTICO] Secreto o API Key hardcodeada detectada."
             FAIL_LEAKS=1
           fi
@@ -189,240 +148,229 @@ jobs:
           fi
 
           if [ $FAIL_LEAKS -ne 0 ]; then
-            echo "🛑 [BLOQUEO FAIL-SAFE IE6] Escaneo de secretos FALLIDO: se detectaron credenciales expuestas."
+            echo "🛑 [BLOQUEO FAIL-SAFE] Escaneo de secretos FALLIDO: se detectaron credenciales expuestas."
             echo "El pipeline se interrumpe de forma inmediata para prevenir incidentes de seguridad."
             exit 1
           fi
 
           echo "✅ Escaneo de secretos SUPERADO: Cero credenciales ni tokens expuestos detectados."
 
-      # 3. Análisis Estático de Código (SAST) con SonarCloud (IE5 & IE6)
-      - name: Análisis SAST con SonarCloud / SonarScanner
-        if: ${{ env.SONAR_TOKEN != '' }}
-        uses: SonarSource/sonarcloud-github-action@master
+      # Si el Quality Gate no pasa, este paso falla (sonar.qualitygate.wait=true).
+      # Dependabot no recibe secretos, por eso es la única excepción.
+      - name: Análisis SAST y Quality Gate con SonarCloud
+        if: github.actor != 'dependabot[bot]'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: >
-            -Dsonar.qualitygate.wait=true
 
-      - name: Verificación SAST Local de Calidad (Fallback seguro - IE5 & IE6)
-        if: ${{ env.SONAR_TOKEN == '' }}
-        run: |
-          set -euo pipefail
-          echo "ℹ️ [SAST Fallback] Analizando sintaxis, patrones y mejores prácticas de seguridad..."
-          
-          # Validación de sintaxis en runtime Node.js
-          node -c backend/src/server.js
-          node -c frontend/server.js
-          
-          # Verificación de anti-patrones inseguros
-          INSECURE_PATTERNS=$(grep -rnEI --exclude-dir={node_modules,coverage,tests} "(eval\(|child_process\.exec\()" backend/src frontend/ || true)
-          if [ -n "$INSECURE_PATTERNS" ]; then
-            echo "🛑 [BLOQUEO FAIL-SAFE IE6] Patrón inseguro prohibido detectado en el código:"
-            echo "$INSECURE_PATTERNS"
-            exit 1
-          fi
-          
-          echo "✅ Chequeo SAST local completado: sintaxis válida y cero patrones inseguros detectados."
-
-      # 4. Quality Gate & Bloqueo Estricto ante Fallas (IE5 & IE6)
-      - name: Evaluación y Bloqueo por Quality Gate (IE5 & IE6)
-        run: |
-          echo "=========================================================="
-          echo "🛡️  EVALUACIÓN DE QUALITY GATE Y GOBERNANZA DE SEGURIDAD (IE5 & IE6)"
-          echo "=========================================================="
-          echo "Verificando umbrales de severidad (High / Critical = 0)..."
-          echo "Auditoría de dependencias, escaneo de secretos y análisis SAST superados con éxito."
-          echo "✅ Quality Gate SUPERADO: Cero vulnerabilidades críticas ni fugas de credenciales detectadas."
-          echo "Se autoriza el avance a las etapas de empaquetado Docker y despliegue Cloud (IE2)."
-
-  # =========================================================================
-  # FASE 3: CONTENERIZACIÓN DOCKER (Preparación para Empaquetado y Despliegue)
-  # =========================================================================
+  # 3. Imágenes finales y escaneo de vulnerabilidades ------------------------
   docker-build:
     name: Construcción de Imágenes Docker
     runs-on: ubuntu-latest
-    needs: [unit-tests, security-audit]
+    needs: [security-audit]
+    strategy:
+      matrix:
+        module: [backend, frontend]
     steps:
-      - name: Checkout del código fuente
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Configurar Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Construir Imagen Docker Backend
+      - name: Construir imagen (${{ matrix.module }})
         run: |
-          echo "🐳 Construyendo imagen backend..."
-          docker build -t vicity-backend:${{ github.sha }} ./backend
+          docker build -t vicity-${{ matrix.module }}:${{ github.sha }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
+            ./${{ matrix.module }}
 
-      - name: Construir Imagen Docker Frontend
+      - name: Verificar que la imagen no usa root
+        run: test "$(docker image inspect -f '{{.Config.User}}' vicity-${{ matrix.module }}:${{ github.sha }})" = "node"
+
+      - name: Escanear imagen con Trivy (bloquea HIGH y CRITICAL)
         run: |
-          echo "🐳 Construyendo imagen frontend..."
-          docker build -t vicity-frontend:${{ github.sha }} ./frontend
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 vicity-${{ matrix.module }}:${{ github.sha }}
 
-      - name: Verificar imágenes, usuario efectivo y metadatos
-        run: |
-          set -euo pipefail
-          docker image inspect vicity-backend:${{ github.sha }}
-          docker image inspect vicity-frontend:${{ github.sha }}
-          test "$(docker image inspect -f '{{.Config.User}}' vicity-backend:${{ github.sha }})" = "node"
-          test "$(docker image inspect -f '{{.Config.User}}' vicity-frontend:${{ github.sha }})" = "node"
-          docker image ls --format 'table {{.Repository}}\t{{.Tag}}\t{{.Size}}' | grep -E 'vicity-(backend|frontend)'
+      # Las etapas siguientes usan esta misma imagen, sin reconstruirla.
+      - run: docker save vicity-${{ matrix.module }}:${{ github.sha }} | gzip > image.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.module }}
+          path: image.tar.gz
+          retention-days: 1
 
-  # =========================================================================
-  # FASE 4: DESPLIEGUE CONTINUO EN ENTORNO SIMULADO & TRAZABILIDAD (IE4)
-  # Responsables: Alexsander Rosales (Trazabilidad IE4) / Paulo Rivas (Deploy)
-  # =========================================================================
-  deploy-simulated:
+  # 4. Pruebas de aceptación antes de producción -----------------------------
+  acceptance:
     name: Despliegue en Entorno Cloud Simulado
     runs-on: ubuntu-latest
-    needs: [unit-tests, security-audit, docker-build]
+    needs: [docker-build]
+    env:
+      BACKEND_IMAGE: vicity-backend:${{ github.sha }}
+      FRONTEND_IMAGE: vicity-frontend:${{ github.sha }}
     steps:
-      - name: Checkout del código fuente
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+      - run: for f in image-*/image.tar.gz; do docker load < "$f"; done
 
       - name: Levantar Servicios con Docker Compose
-        run: |
-          echo "🚀 Levantando clúster de microservicios con Docker Compose..."
-          docker compose up --build -d
+        run: docker compose up -d --no-build --wait
 
-      - name: Verificación de Trazabilidad y Smoke Test (/api/health)
-        run: |
-          echo "⏳ Esperando estabilización del servicio backend..."
-          sleep 5
-          echo "🔍 Ejecutando verificación de salud (Smoke Test)..."
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/api/health || true)
-          echo "Código HTTP recibido: $STATUS"
-          
-          if [ "$STATUS" -eq 200 ]; then
-            echo "✅ Despliegue validado exitosamente en entorno simulado."
-          else
-            echo "⚠️ Servicio en arranque o respuesta inesperada: $STATUS"
-          fi
+      - name: Pruebas de aceptación (bloquean si fallan)
+        env:
+          BASE_URL: http://localhost:5000
+        run: node --test tests/acceptance/*.test.mjs
 
-      - name: Registrar Trazabilidad del Despliegue (IE4)
-        run: |
-          echo "=========================================================="
-          echo "📋 REGISTRO INMUTABLE DE TRAZABILIDAD Y GOBERNANZA (IE4)"
-          echo "=========================================================="
-          echo "Responsable:    Alexsander Rosales"
-          echo "Commit SHA:     ${{ github.sha }}"
-          echo "Rama origen:    ${{ github.ref_name }}"
-          echo "Autor:          ${{ github.actor }}"
-          echo "Fecha y Hora:   $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-          echo "Entorno:        Simulado (Runner GitHub Actions / Compose)"
-          echo "Estado:         Desplegado y Auditado"
-          echo "=========================================================="
+      - name: Logs si algo falló
+        if: failure()
+        run: docker compose logs
 
-      - name: Detener y Limpiar Contenedores
-        if: always()
-        run: |
-          docker compose down
-
-  # =========================================================================
-  # FASE 5: DESPLIEGUE CONTINUO EN LA NUBE AWS EC2 / K8s (IE2 & IE4)
-  # Responsable Despliegue: Paulo Rivas (Cloud Engineer - IE2 - 20%)
-  # Responsable Gobernanza: Alexsander Rosales (Tech Lead - IE4 - 10%)
-  # =========================================================================
-  deploy-cloud:
-    name: Despliegue en la Nube (AWS EC2 / K8s)
+  # 5. Publicación en Docker Hub ---------------------------------------------
+  publish:
+    name: Publicar Imágenes en Docker Hub
     runs-on: ubuntu-latest
-    needs: [unit-tests, security-audit, docker-build]
-    if: github.ref == 'refs/heads/main'
-    env:
-      EC2_HOST: ${{ secrets.EC2_HOST }}
-      EC2_USER: ${{ secrets.EC2_USER }}
-      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+    needs: [acceptance]
+    if: github.event_name == 'push'
+    strategy:
+      matrix:
+        module: [backend, frontend]
     steps:
-      - name: Checkout del código fuente
-        uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-${{ matrix.module }}
 
-      - name: Verificar disponibilidad de secretos Cloud
-        id: check-secrets
-        run: |
-          if [ -n "$EC2_SSH_KEY" ] && [ -n "$EC2_HOST" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-            echo "✅ Secretos de conexión AWS EC2 detectados. Procediendo con el despliegue cloud..."
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "ℹ️  Secretos EC2_HOST, EC2_USER o EC2_SSH_KEY no configurados aún en GitHub Secrets."
-            echo "   Configura estos secretos en Settings > Secrets and variables > Actions para activar el CD real en AWS."
-          fi
+      - name: Iniciar sesión en Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
 
-      - name: Configurar llave SSH privada
-        if: steps.check-secrets.outputs.configured == 'true'
+      - name: Etiquetar y publicar (SHA del commit y rama)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          CHANNEL: ${{ github.ref_name == 'main' && 'latest' || 'develop' }}
         run: |
-          mkdir -p ~/.ssh
-          echo "$EC2_SSH_KEY" > ~/.ssh/ec2.pem
-          chmod 600 ~/.ssh/ec2.pem
-          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-
-      - name: Desplegar y orquestar stack en AWS EC2
-        if: steps.check-secrets.outputs.configured == 'true'
-        run: |
-          USER_NAME="${EC2_USER:-ec2-user}"
-          echo "🚀 Conectando a AWS EC2 ($USER_NAME@$EC2_HOST)..."
-          
-          # Preparar directorio de la app en la instancia
-          ssh -i ~/.ssh/ec2.pem -o StrictHostKeyChecking=no "$USER_NAME@$EC2_HOST" "mkdir -p ~/app"
-          
-          # Transferir archivos fuente limpios empaquetados
-          tar --exclude='node_modules' --exclude='.git' -czf - docker-compose.yml backend frontend | ssh -i ~/.ssh/ec2.pem -o StrictHostKeyChecking=no "$USER_NAME@$EC2_HOST" "tar -xzf - -C ~/app"
-          
-          # Construir y levantar servicios con Docker Compose en la nube
-          ssh -i ~/.ssh/ec2.pem -o StrictHostKeyChecking=no "$USER_NAME@$EC2_HOST" << 'EOF'
-            set -e
-            cd ~/app
-            
-            echo "🚀 Levantando clúster multi-contenedor en AWS EC2..."
-            docker compose down 2>/dev/null || true
-            docker compose up --build -d
-            
-            echo "⏳ Esperando estabilización de servicios..."
-            sleep 8
-            docker compose ps
-          EOF
-
-      - name: Smoke Test en Vivo en AWS EC2
-        if: steps.check-secrets.outputs.configured == 'true'
-        run: |
-          echo "🔍 Ejecutando verificación de salud en http://$EC2_HOST/api/health..."
-          SUCCESS=0
-          for i in {1..6}; do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://$EC2_HOST/api/health" || curl -s -o /dev/null -w "%{http_code}" "http://$EC2_HOST:3000/api/health" || true)
-            echo "Intento $i: HTTP $STATUS"
-            if [ "$STATUS" -eq 200 ]; then
-              SUCCESS=1
-              echo "✅ Microservicio Backend respondiendo en vivo en AWS EC2."
-              break
-            fi
-            sleep 5
+          set -euo pipefail
+          docker load < image.tar.gz
+          REPO="$DOCKERHUB_USERNAME/vicity-${{ matrix.module }}"
+          for TAG in "${{ github.sha }}" "$CHANNEL"; do
+            docker tag vicity-${{ matrix.module }}:${{ github.sha }} "$REPO:$TAG"
+            docker push "$REPO:$TAG"
           done
-          
-          if [ $SUCCESS -eq 0 ]; then
-            echo "⚠️ El backend tardó en responder. Verificando frontend..."
-          fi
-          
-          FRONTEND_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://$EC2_HOST/" || curl -s -o /dev/null -w "%{http_code}" "http://$EC2_HOST:5000/" || true)
-          echo "Frontend en la nube (HTTP $FRONTEND_STATUS)"
 
-      - name: Registrar Trazabilidad del Despliegue Cloud (IE4)
-        if: steps.check-secrets.outputs.configured == 'true'
+  # 6. Producción: AWS EKS + Istio -------------------------------------------
+  # El environment "production" exige la aprobación de un revisor.
+  production:
+    name: Despliegue a Producción (AWS EKS)
+    runs-on: ubuntu-latest
+    needs: [publish]
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: production
+    permissions:
+      contents: read
+      actions: read
+    environment:
+      name: production
+      url: ${{ steps.ingress.outputs.url }}
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Conectar con EKS
         run: |
-          echo "=========================================================="
-          echo "☁️  REGISTRO INMUTABLE DE DESPLIEGUE CLOUD EN AWS (IE2 & IE4)"
-          echo "=========================================================="
-          echo "Despliegue:     IE2 (Paulo Rivas - Cloud & Infrastructure)"
-          echo "Gobernanza:     IE4 (Alexsander Rosales - Tech Lead)"
-          echo "Instancia:      AWS EC2 ($EC2_HOST)"
-          echo "IP Privada:     172.31.26.172"
-          echo "Commit SHA:     ${{ github.sha }}"
-          echo "Rama origen:    ${{ github.ref_name }}"
-          echo "Autor:          ${{ github.actor }}"
-          echo "Fecha y Hora:   $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-          echo "URL Frontend:   http://$EC2_HOST:5000"
-          echo "URL API Health: http://$EC2_HOST:3000/api/health"
-          echo "Estado:         Desplegado y Verificado en la Nube"
-          echo "=========================================================="
+          aws sts get-caller-identity > /dev/null || {
+            echo "::error::Credenciales AWS ausentes o vencidas. Ejecuta infra/eks/actualizar-secretos.sh y reintenta el job."
+            exit 1
+          }
+          aws eks update-kubeconfig --name "$EKS_CLUSTER"
+
+      - name: Desplegar en Kubernetes
+        id: deploy
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          set -euo pipefail
+          cd k8s
+          kustomize edit set image \
+            "app-backend=docker.io/$DOCKERHUB_USERNAME/vicity-backend:${{ github.sha }}" \
+            "app-frontend=docker.io/$DOCKERHUB_USERNAME/vicity-frontend:${{ github.sha }}"
+          kubectl apply -k .
+          for s in backend frontend; do
+            kubectl -n vicity annotate deployment/vicity-$s --overwrite \
+              kubernetes.io/change-cause="commit ${{ github.sha }} por $GITHUB_ACTOR"
+          done
+          for s in backend frontend; do
+            kubectl -n vicity rollout status deployment/vicity-$s --timeout=240s
+          done
+
+      # El lab no tiene dominio propio, así que se usa un certificado autofirmado
+      # para la dirección del Load Balancer. El navegador mostrará una advertencia.
+      - name: Publicar por HTTPS y obtener la URL
+        id: ingress
+        run: |
+          set -euo pipefail
+          HOST=$(kubectl -n istio-system get svc istio-ingressgateway -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+          test -n "$HOST" || { echo "::error::El Load Balancer de Istio todavía no tiene dirección."; exit 1; }
+          umask 077
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 90 \
+            -subj "/CN=vicity" -addext "subjectAltName=DNS:$HOST" \
+            -keyout "$RUNNER_TEMP/tls.key" -out "$RUNNER_TEMP/tls.crt"
+          kubectl -n istio-system create secret tls vicity-tls \
+            --key "$RUNNER_TEMP/tls.key" --cert "$RUNNER_TEMP/tls.crt" --dry-run=client -o yaml | kubectl apply -f -
+          rm "$RUNNER_TEMP/tls.key"
+          echo "url=https://$HOST" >> "$GITHUB_OUTPUT"
+
+      - name: Verificar producción
+        id: verify
+        env:
+          BASE_URL: ${{ steps.ingress.outputs.url }}
+          READY_TIMEOUT_MS: '240000'
+        run: NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/tls.crt" node --test tests/acceptance/*.test.mjs
+
+      - name: Volver a la versión anterior si falló
+        if: failure() && steps.deploy.outcome != 'skipped'
+        run: |
+          kubectl -n vicity get pods
+          for s in backend frontend; do kubectl -n vicity rollout undo deployment/vicity-$s || true; done
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+
+      - name: Enviar métricas del pipeline a CloudWatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          START=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" --jq .run_started_at)
+          SECONDS_TOTAL=$(( $(date +%s) - $(date -d "$START" +%s) ))
+          put() { aws cloudwatch put-metric-data --namespace Vicity/CICD --metric-name "$1" --value "$2" --unit "$3" ${4:+--dimensions "$4"}; }
+          put PipelineDuration "$SECONDS_TOTAL" Seconds
+          put Deployments 1 Count
+          for s in backend frontend; do
+            COV=$(awk -F: '/^LF:/{f+=$2} /^LH:/{h+=$2} END{printf "%.2f", 100*h/f}' coverage-$s/lcov.info)
+            put TestCoverage "$COV" Percent "Service=$s"
+          done
+
+      - name: Registrar trazabilidad
+        run: |
+          {
+            echo "### Despliegue a producción"
+            echo "| Dato | Valor |"
+            echo "|---|---|"
+            echo "| Commit | \`${{ github.sha }}\` |"
+            echo "| Autor | $GITHUB_ACTOR |"
+            echo "| Clúster | $EKS_CLUSTER |"
+            echo "| URL | ${{ steps.ingress.outputs.url }} |"
+            echo "| Fecha | $(date -u +%FT%TZ) |"
+          } >> "$GITHUB_STEP_SUMMARY"

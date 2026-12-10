@@ -1,0 +1,45 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: vicity-backend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: vicity-backend
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: ContainerResource # mide la aplicación, no el sidecar de Istio
+      containerResource:
+        name: cpu
+        container: backend
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: vicity-frontend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: vicity-frontend
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: ContainerResource # mide la aplicación, no el sidecar de Istio
+      containerResource:
+        name: cpu
+        container: frontend
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120

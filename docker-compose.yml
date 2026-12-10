@@ -1,9 +1,8 @@
-version: '3.8'
-
 services:
   backend:
     build:
       context: ./backend
+    image: ${BACKEND_IMAGE:-vicity-backend:local}
     container_name: devops_backend
     ports:
       - "3000:3000"
@@ -23,6 +22,7 @@ services:
   frontend:
     build:
       context: ./frontend
+    image: ${FRONTEND_IMAGE:-vicity-frontend:local}
     container_name: devops_frontend
     ports:
       - "5000:5000"

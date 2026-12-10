@@ -7,4 +7,16 @@ resources:
   - backend-service.yaml
   - frontend-deployment.yaml
   - frontend-service.yaml
-  - ingress.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - istio/gateway.yaml
+  - istio/traffic.yaml
+  - istio/security.yaml
+# El pipeline cambia newTag por el SHA del commit desplegado.
+images:
+  - name: app-backend
+    newName: docker.io/itzalexd/vicity-backend
+    newTag: latest
+  - name: app-frontend
+    newName: docker.io/itzalexd/vicity-frontend
+    newTag: latest
